@@ -116,6 +116,12 @@ function localHost(req) {
 /** remote: the request came from a paired phone through src/phone.js, which already checked what it may reach. */
 async function handle(req, res, { remote = false } = {}) {
   const url = new URL(req.url, 'http://localhost');
+  // No other page may frame the dashboard: a hidden iframe of 127.0.0.1 passes the Host check
+  // and its requests are same-origin, so framing would let a website trick a click (clickjacking).
+  res.setHeader('x-frame-options', 'DENY');
+  res.setHeader('content-security-policy', "frame-ancestors 'none'");
+  res.setHeader('x-content-type-options', 'nosniff');
+  res.setHeader('referrer-policy', 'no-referrer');
   try {
     if (!remote && !localHost(req)) { res.writeHead(421); return res.end('Misdirected request'); }
     if (!remote && crossSiteWrite(req)) return json(res, 403, { error: 'Requests from other websites are not allowed' });
@@ -266,7 +272,7 @@ async function handle(req, res, { remote = false } = {}) {
     }
     // Static files
     const file = path.join(PUBLIC, url.pathname === '/' ? 'index.html' : url.pathname);
-    if (!file.startsWith(PUBLIC) || !fs.existsSync(file)) { res.writeHead(404); return res.end('Not found'); }
+    if (!file.startsWith(PUBLIC + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); return res.end('Not found'); }
     res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
     fs.createReadStream(file).pipe(res);
   } catch (err) {
