@@ -165,6 +165,10 @@ function makeHandler(handle) {
   return async (req, res) => {
     const url = new URL(req.url, 'http://phone');
     const { pathname } = url;
+    res.setHeader('x-frame-options', 'DENY');
+    res.setHeader('content-security-policy', "frame-ancestors 'none'");
+    res.setHeader('x-content-type-options', 'nosniff');
+    res.setHeader('referrer-policy', 'no-referrer');
     if (pathname === '/pair' && req.method === 'GET') return send(res, 200, 'text/html; charset=utf-8', PAIR_PAGE);
     if (pathname === '/pair' && req.method === 'POST') {
       if (!sameOrigin(req)) return send(res, 403, 'text/plain', 'Forbidden');
